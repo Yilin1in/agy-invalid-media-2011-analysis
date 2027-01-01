@@ -1,5 +1,7 @@
 # Antigravity `read_file` DOCX `INVALID_MEDIA (2011)` — Root-Cause Analysis & Repair Toolkit
 
+**中文** | [English](README_EN.md)
+
 从一次神秘的 `HTTP 400 INVALID_MEDIA (2011)` 报错出发、通过 **7 组隔离对照实验** 剥离出 **两个叠加独立 Bug** 的完整排错复盘，附带零依赖 Python 检测/无损修复工具与最小复现脚本。
 
 > **简述：** 当 Antigravity 2.43.1 使用 `read_file` 读取本地 `.docx` 文档时，连续踩中两个互相叠加的缺陷——（1）**WPS Office 写入的 `CRC-32 = 0` ZIP 校验和异常**；（2）**服务端解析“0 文字纯图片 `.docx` + `ContentLayers=["page_text"]`”时缺少无文本兜底而抛 400**——并且由于媒体附件一旦进入上下文就会永久残留，报错会**彻底锁死整个对话**。
@@ -10,7 +12,8 @@
 
 ```text
 .
-├── README.md                         # 项目总览与快速上手
+├── README.md                         # 项目总览与快速上手（中文）
+├── README_EN.md                      # Project overview & quick start (English)
 ├── LICENSE                           # MIT License
 ├── .gitignore
 ├── docs/
