@@ -1,6 +1,27 @@
 # Official Bug Report Template (Sanitized)
 
-> 提交到官方表单时，可将下方 `<REDACTED_*>` 替换为你自己日志中的实际 Trajectory ID / Error ID / Trace ID。
+> 我已将该报告提交到官方表单。
+
+---
+
+## 中文版
+
+### 错误描述
+使用 `read_file` 读取 `.docx` 文档时，在以下两种独立场景下都会触发服务端返回 `HTTP 400 INVALID_ARGUMENT / INVALID_MEDIA (error_number: 2011)`，且会**导致整个对话永久卡死无法恢复**：
+
+1. **场景 1（WPS 生成的 `.docx` 嵌入图片 `CRC-32 = 0`）：**
+   - 报错信息：`"Unable to process input: the file or media data is empty, corrupted, or malformed."`
+   - 原因：WPS Office 对 `.docx` 中未压缩存储（`STORED`）的嵌入 JPEG 写入了 `CRC-32 = 00000000`，Word/WPS 可正常打开，但后端即使请求 `page_image` 也会直接拒收。
+2. **场景 2（合法 MS Word 0 文字纯图片 `.docx` + `ContentLayers: ["page_text"]`）：**
+   - 报错信息：`"Request contains an invalid argument."`
+   - 原因：文档不含任何文字（0 字、仅含图片）时，请求 `page_text` 缺少类似 `.pdf` 的无文本兜底逻辑而直接报 400；同一文件改用 `page_image` 可正常读取。
+
+*注：本反馈文稿由 Gemini Neon 协助排查并生成。*
+
+### 重现步骤
+1. 运行 `python scripts/generate_repro_samples.py -o samples` 生成最小复现样本。
+2. 使用 `sample_zero_text_image_only.docx` 并以 `ContentLayers: ["page_text"]` 调用 `read_file` → 复现场景 2 与会话永久锁死。
+3. 使用 `sample_wps_bad_crc.docx` 调用 `read_file` → 复现场景 1 与会话永久锁死。
 
 ---
 
@@ -37,24 +58,3 @@ Calling `read_file` on `.docx` files triggers `HTTP 400 INVALID_ARGUMENT / INVAL
 1. Generate `samples/sample_wps_bad_crc.docx` (a `.docx` where an embedded `STORED` JPEG has `CRC-32 = 0x00000000`).
 2. Have the agent call `read_file` on it (with `page_text` and/or `page_image`).
 3. Observe `HTTP 400 INVALID_MEDIA (2011): "Unable to process input: the file or media data is empty, corrupted, or malformed."` and permanent conversation bricking.
-
----
-
-## 中文版
-
-### 错误描述
-使用 `read_file` 读取 `.docx` 文档时，在以下两种独立场景下都会触发服务端返回 `HTTP 400 INVALID_ARGUMENT / INVALID_MEDIA (error_number: 2011)`，且会**导致整个对话永久卡死无法恢复**：
-
-1. **场景 1（WPS 生成的 `.docx` 嵌入图片 `CRC-32 = 0`）：**
-   - 报错信息：`"Unable to process input: the file or media data is empty, corrupted, or malformed."`
-   - 原因：WPS Office 对 `.docx` 中未压缩存储（`STORED`）的嵌入 JPEG 写入了 `CRC-32 = 00000000`，Word/WPS 可正常打开，但后端即使请求 `page_image` 也会直接拒收。
-2. **场景 2（合法 MS Word 0 文字纯图片 `.docx` + `ContentLayers: ["page_text"]`）：**
-   - 报错信息：`"Request contains an invalid argument."`
-   - 原因：文档不含任何文字（0 字、仅含图片）时，请求 `page_text` 缺少类似 `.pdf` 的无文本兜底逻辑而直接报 400；同一文件改用 `page_image` 可正常读取。
-
-*注：本反馈文稿由 Gemini Neon 协助排查并生成。*
-
-### 重现步骤
-1. 运行 `python scripts/generate_repro_samples.py -o samples` 生成最小复现样本。
-2. 使用 `sample_zero_text_image_only.docx` 并以 `ContentLayers: ["page_text"]` 调用 `read_file` → 复现场景 2 与会话永久锁死。
-3. 使用 `sample_wps_bad_crc.docx` 调用 `read_file` → 复现场景 1 与会话永久锁死。
